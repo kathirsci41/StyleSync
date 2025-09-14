@@ -4,55 +4,12 @@
 
 ### Create a new Flutter project:
 ```bash
-flutter create stylesync_ai
+git clone https://github.com/amasQIS-ai/StyleSync.git
 cd stylesync_ai
-```
-
-### Update `pubspec.yaml` with required dependencies:
-```yaml
-name: stylesync_ai
-description: AI-powered fashion styling app
-version: 1.0.0+1
-
-environment:
-  sdk: '>=3.0.0 <4.0.0'
-
-dependencies:
-  flutter:
-    sdk: flutter
-  cupertino_icons: ^1.0.2
-  camera: ^0.10.5+5
-  image_picker: ^1.0.4
-  video_player: ^2.7.2
-  permission_handler: ^11.0.1
-  cached_network_image: ^3.3.0
-  flutter_svg: ^2.0.7
-  google_fonts: ^6.1.0
-  provider: ^6.0.5
-  shared_preferences: ^2.2.2
-  http: ^1.1.0
-  path_provider: ^2.1.1
-  flutter_rating_bar: ^4.0.1
-  shimmer: ^3.0.0
-  lottie: ^2.7.0
-
-dev_dependencies:
-  flutter_test:
-    sdk: flutter
-  flutter_lints: ^2.0.0
-
-flutter:
-  uses-material-design: true
-  assets:
-    - assets/images/
-    - assets/animations/
 ```
 
 ## 2. Project Structure
 
-Create the following folder structure in your `lib` directory:
-
-```
 lib/
 ├── main.dart
 ├── models/
@@ -98,7 +55,7 @@ Add these permissions before the `<application>` tag:
 <uses-permission android:name="android.permission.INTERNET" />
 ```
 
-### iOS Configuration (`ios/Runner/Info.plist`):
+### 4. iOS Configuration (`ios/Runner/Info.plist`):
 Add these keys before the closing `</dict>`:
 ```xml
 <key>NSCameraUsageDescription</key>
@@ -109,7 +66,7 @@ Add these keys before the closing `</dict>`:
 <string>This app needs photo library access to save and select images</string>
 ```
 
-## 4. Update minimum SDK versions:
+## 5. Update minimum SDK versions:
 
 ### Android (`android/app/build.gradle`):
 ```gradle
@@ -123,38 +80,26 @@ android {
 }
 ```
 
-### iOS (`ios/Podfile`):
+### 6. iOS (`ios/Podfile`):
 ```ruby
 platform :ios, '12.0'  # Changed from default 9.0
 ```
 
-## 5. Installation Steps
+## 7. Installation Steps
 
-1. **Create the Flutter project** (if not already done):
-   ```bash
-   flutter create stylesync_ai
-   cd stylesync_ai
-   ```
 
-2. **Replace the contents** of `pubspec.yaml` with the version provided above
 
-3. **Get dependencies**:
+**Get dependencies**:
    ```bash
    flutter pub get
    ```
 
-4. **Create all the folders** mentioned in the project structure
-
-5. **Add the files** I'll provide in the next sections to their respective locations
-
-6. **Update platform configurations** as mentioned above
-
-7. **Test the app**:
+**Test the app**:
    ```bash
    flutter run
    ```
 
-## 6. Key Features Implemented
+## 8. Key Features Implemented
 
 - ✅ Onboarding flow with smooth animations
 - ✅ Camera integration for photo/video capture
@@ -167,17 +112,8 @@ platform :ios, '12.0'  # Changed from default 9.0
 - ✅ Favorites and orders management
 - ✅ Responsive design for both iOS and Android
 
-## 7. Next Steps After Setup
 
-1. **Run the app** to ensure everything works
-2. **Customize colors and gradients** in `utils/colors.dart`
-3. **Add your actual API endpoints** in `services/api_service.dart`
-4. **Implement backend integration** for AI analysis
-5. **Add authentication** if required
-6. **Test on both Android and iOS devices**
-7. **Add app icons and splash screens**
-
-## 8. Troubleshooting
+## 9. Troubleshooting
 
 - If camera issues occur, ensure permissions are granted
 - For iOS build issues, run `cd ios && pod install`
