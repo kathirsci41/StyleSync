@@ -7,7 +7,7 @@ import 'screens/camera_screen.dart';
 import 'screens/analysis_screen.dart';
 import 'screens/profile_screen.dart';
 import 'screens/favorites_screen.dart';
-// import 'screens/orders_screen.dart';
+import 'screens/orders_screen.dart';
 import 'screens/search_screen.dart';
 import 'screens/social_feed_screen.dart';
 import 'screens/virtual_tryon_screen.dart';
@@ -260,9 +260,7 @@ class MainApp extends StatelessWidget {
           },
         );
       case 'orders':
-        return OrdersScreen(
-          onProductSelect: appState.setSelectedProduct,
-        );
+        return const OrdersScreen();
       case 'profile':
         return ProfileScreen(
           userProfile: appState.userProfile,

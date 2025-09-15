@@ -142,8 +142,7 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
                     text: currentStep == steps.length - 1 ? 'Get Started' : 'Continue',
                     onPressed: handleNext,
                     width: double.infinity,
-                    height: 52,
-                    gradient: AppColors.primaryGradient,
+                    size: ButtonSize.large,
                     icon: const Icon(
                       Icons.chevron_right,
                       color: Colors.white,
@@ -164,12 +163,12 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          // Illustration
           GradientContainer(
-            gradient: step.gradient,
+            gradientType: GradientType.custom,
+            customColors: [step.gradient.colors.first, step.gradient.colors.last],
             width: 200,
             height: 200,
-            borderRadius: 24,
+            borderRadius: BorderRadius.circular(24),
             child: Center(
               child: step.icon == Icons.auto_awesome && currentStep == 2
                   ? _buildGridIllustration()

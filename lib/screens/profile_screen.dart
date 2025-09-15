@@ -408,7 +408,6 @@ class _ProfileScreenState extends State<ProfileScreen>
                       text: 'Save Changes',
                       onPressed: _handleSave,
                       width: double.infinity,
-                      gradient: AppColors.primaryGradient,
                     ),
                   ],
                 ],

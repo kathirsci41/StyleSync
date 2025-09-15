@@ -6,6 +6,7 @@ import '../utils/colors.dart';
 import '../widgets/common/custom_button.dart';
 import '../widgets/common/custom_card.dart';
 import '../widgets/common/gradient_container.dart';
+import '../constants/app_gradients.dart';
 
 class HomeScreen extends StatelessWidget {
   final VoidCallback onStartCapture;
@@ -53,12 +54,11 @@ class HomeScreen extends StatelessWidget {
       child: Row(
         children: [
           GradientContainer(
-            gradient: const LinearGradient(
-              colors: [AppColors.primary, AppColors.secondary],
-            ),
+            gradientType: GradientType.custom,
+            customColors: const [AppColors.primary, AppColors.secondary],
             width: 32,
             height: 32,
-            borderRadius: 8,
+            borderRadius: BorderRadius.circular(8),
             child: const Icon(
               Icons.auto_awesome,
               color: Colors.white,
@@ -108,8 +108,8 @@ class HomeScreen extends StatelessWidget {
                 child: Container(
                   width: 8,
                   height: 8,
-                  decoration: const BoxDecoration(
-                    color: AppColors.gradientStart,
+                  decoration: BoxDecoration(
+                    color: AppGradients.gradientStart.colors.first,
                     shape: BoxShape.circle,
                   ),
                 ),
@@ -133,7 +133,7 @@ class HomeScreen extends StatelessWidget {
         margin: const EdgeInsets.only(bottom: 16),
         child: Container(
           decoration: BoxDecoration(
-            gradient: AppColors.cardGradient,
+            gradient: AppGradients.cardGradient,
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
               color: AppColors.primary.withOpacity(0.2),

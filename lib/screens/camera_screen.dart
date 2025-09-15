@@ -1,429 +1,425 @@
 import 'package:flutter/material.dart';
-import 'package:camera/camera.dart';
 import '../utils/colors.dart';
+import '../utils/text_styles.dart';
+import '../utils/constants.dart';
 import '../widgets/common/custom_button.dart';
+import '../widgets/common/gradient_container.dart';
 
 class CameraScreen extends StatefulWidget {
-  final Function(String, {String? videoData}) onCapture;
-  final VoidCallback onBack;
-  final bool isVideoMode;
-  final Function(bool) onToggleVideoMode;
+  final Function(String imageData, {String? videoData})? onCapture;
+  final VoidCallback? onGallery;
+  final VoidCallback? onSwitchCamera;
+  final VoidCallback? onFlashToggle;
+  final VoidCallback? onClose;
+  final VoidCallback? onBack;
+  final bool? isVideoMode;
+  final Function(bool)? onToggleVideoMode;
 
   const CameraScreen({
     Key? key,
-    required this.onCapture,
-    required this.onBack,
-    required this.isVideoMode,
-    required this.onToggleVideoMode,
+    this.onCapture,
+    this.onGallery,
+    this.onSwitchCamera,
+    this.onFlashToggle,
+    this.onClose,
+    this.onBack,
+    this.isVideoMode,
+    this.onToggleVideoMode,
   }) : super(key: key);
 
   @override
   State<CameraScreen> createState() => _CameraScreenState();
 }
 
-class _CameraScreenState extends State<CameraScreen> {
-  CameraController? _controller;
-  List<CameraDescription> _cameras = [];
-  bool _isInitialized = false;
-  bool _isRecording = false;
-  int _recordingTimer = 0;
+class _CameraScreenState extends State<CameraScreen>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _animationController;
+  late Animation<double> _pulseAnimation;
   bool _isFlashOn = false;
-  int _selectedCameraIndex = 0;
+  bool _isRecording = false;
+  bool _isFrontCamera = false;
 
   @override
   void initState() {
     super.initState();
-    _initializeCamera();
+    _animationController = AnimationController(
+      duration: const Duration(milliseconds: 1500),
+      vsync: this,
+    );
+    _pulseAnimation = Tween<double>(
+      begin: 1.0,
+      end: 1.2,
+    ).animate(CurvedAnimation(
+      parent: _animationController,
+      curve: Curves.easeInOut,
+    ));
+    _animationController.repeat(reverse: true);
   }
 
-  Future<void> _initializeCamera() async {
-    try {
-      _cameras = await availableCameras();
-      if (_cameras.isEmpty) return;
-
-      _controller = CameraController(
-        _cameras[_selectedCameraIndex],
-        ResolutionPreset.high,
-        enableAudio: true,
-      );
-
-      await _controller!.initialize();
-      if (mounted) {
-        setState(() {
-          _isInitialized = true;
-        });
-      }
-    } catch (e) {
-      debugPrint('Camera initialization error: $e');
-    }
+  @override
+  void dispose() {
+    _animationController.dispose();
+    super.dispose();
   }
 
-  Future<void> _capturePhoto() async {
-    if (_controller == null || !_controller!.value.isInitialized) return;
-
-    try {
-      final XFile photo = await _controller!.takePicture();
-      widget.onCapture(photo.path);
-    } catch (e) {
-      debugPrint('Photo capture error: $e');
-    }
+  void _toggleFlash() {
+    setState(() {
+      _isFlashOn = !_isFlashOn;
+    });
+    widget.onFlashToggle?.call();
   }
 
-  Future<void> _startVideoRecording() async {
-    if (_controller == null || !_controller!.value.isInitialized) return;
-
-    try {
-      await _controller!.startVideoRecording();
-      setState(() {
-        _isRecording = true;
-        _recordingTimer = 0;
-      });
-      _startTimer();
-    } catch (e) {
-      debugPrint('Video recording start error: $e');
-    }
+  void _switchCamera() {
+    setState(() {
+      _isFrontCamera = !_isFrontCamera;
+    });
+    widget.onSwitchCamera?.call();
   }
 
-  Future<void> _stopVideoRecording() async {
-    if (_controller == null || !_isRecording) return;
-
-    try {
-      final XFile video = await _controller!.stopVideoRecording();
+  void _handleCapture() {
+    if (_isRecording) {
       setState(() {
         _isRecording = false;
-        _recordingTimer = 0;
       });
-      widget.onCapture('', videoData: video.path);
-    } catch (e) {
-      debugPrint('Video recording stop error: $e');
+      _animationController.repeat(reverse: true);
+      // Call onCapture with video data when recording stops
+      widget.onCapture?.call('mock_image_data', videoData: 'mock_video_data');
+    } else {
+      // Call onCapture with image data for photo capture
+      widget.onCapture?.call('mock_image_data');
     }
   }
 
-  void _startTimer() {
-    Future.delayed(const Duration(seconds: 1), () {
-      if (_isRecording && mounted) {
-        setState(() {
-          _recordingTimer++;
-        });
-        if (_recordingTimer < 5) {
-          _startTimer();
-        } else {
-          _stopVideoRecording();
-        }
-      }
-    });
-  }
-
-  Future<void> _toggleFlash() async {
-    if (_controller == null) return;
-
-    try {
-      await _controller!.setFlashMode(
-        _isFlashOn ? FlashMode.off : FlashMode.torch,
-      );
-      setState(() {
-        _isFlashOn = !_isFlashOn;
-      });
-    } catch (e) {
-      debugPrint('Flash toggle error: $e');
-    }
-  }
-
-  Future<void> _switchCamera() async {
-    if (_cameras.length < 2) return;
-
+  void _startRecording() {
     setState(() {
-      _selectedCameraIndex = _selectedCameraIndex == 0 ? 1 : 0;
+      _isRecording = true;
     });
-
-    await _controller?.dispose();
-    await _initializeCamera();
+    _animationController.forward();
   }
 
   @override
   Widget build(BuildContext context) {
-    if (!_isInitialized || _controller == null) {
-      return const Scaffold(
-        backgroundColor: Colors.black,
-        body: Center(
-          child: CircularProgressIndicator(
-            color: Colors.white,
-          ),
-        ),
-      );
-    }
-
     return Scaffold(
       backgroundColor: Colors.black,
       body: Stack(
         children: [
-          // Camera preview
-          SizedBox.expand(
-            child: CameraPreview(_controller!),
+          // Camera Preview (Placeholder)
+          Container(
+            width: double.infinity,
+            height: double.infinity,
+            color: Colors.black,
+            child: const Center(
+              child: Text(
+                'Camera Preview\n(Camera service integration required)',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 16,
+                ),
+                textAlign: TextAlign.center,
+              ),
+            ),
           ),
 
-          // Top controls
+          // Camera Overlay
+          Container(
+            width: double.infinity,
+            height: double.infinity,
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Colors.black.withOpacity(0.3),
+                  Colors.transparent,
+                  Colors.transparent,
+                  Colors.black.withOpacity(0.3),
+                ],
+                stops: const [0.0, 0.2, 0.8, 1.0],
+              ),
+            ),
+          ),
+
+          // Top Controls
           SafeArea(
             child: Padding(
-              padding: const EdgeInsets.all(16.0),
+              padding: const EdgeInsets.all(AppConstants.spacing16),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  // Back button
-                  GestureDetector(
-                    onTap: widget.onBack,
-                    child: Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: Colors.black.withOpacity(0.5),
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        Icons.arrow_back,
-                        color: Colors.white,
-                      ),
-                    ),
+                  // Close Button
+                  _buildControlButton(
+                    icon: Icons.close,
+                    onTap: widget.onClose,
                   ),
 
-                  // Mode indicator
-                  Container(
+                  // Camera Mode Indicator
+                  GradientContainer(
+                    gradientType: GradientType.primary,
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 8,
+                      horizontal: AppConstants.spacing16,
+                      vertical: AppConstants.spacing8,
                     ),
-                    decoration: BoxDecoration(
-                      color: Colors.black.withOpacity(0.5),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(
-                          widget.isVideoMode ? Icons.videocam : Icons.camera_alt,
-                          color: Colors.white,
-                          size: 16,
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          widget.isVideoMode ? 'Video Mode' : 'Photo Mode',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 14,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ],
+                    child: Text(
+                      'Style Capture',
+                      style: AppTextStyles.labelMedium.copyWith(
+                        color: AppColors.textOnPrimary,
+                      ),
                     ),
                   ),
 
-                  // Flash toggle
-                  GestureDetector(
+                  // Flash Toggle
+                  _buildControlButton(
+                    icon: _isFlashOn ? Icons.flash_on : Icons.flash_off,
                     onTap: _toggleFlash,
-                    child: Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: Colors.black.withOpacity(0.5),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        _isFlashOn ? Icons.flash_on : Icons.flash_off,
-                        color: Colors.white,
-                      ),
-                    ),
+                    isActive: _isFlashOn,
                   ),
                 ],
               ),
             ),
           ),
 
-          // Recording timer
-          if (_isRecording)
-            SafeArea(
-              child: Align(
-                alignment: Alignment.topCenter,
-                child: Container(
-                  margin: const EdgeInsets.only(top: 80),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 8,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Colors.red,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: 8,
-                        height: 8,
-                        decoration: const BoxDecoration(
-                          color: Colors.white,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        'Recording ${_recordingTimer}s / 5s',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-
-          // Bottom controls
+          // Bottom Controls
           Positioned(
             bottom: 0,
             left: 0,
             right: 0,
-            child: Container(
-              padding: EdgeInsets.only(
-                left: 16,
-                right: 16,
-                top: 24,
-                bottom: MediaQuery.of(context).padding.bottom + 24,
-              ),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    Colors.transparent,
-                    Colors.black.withOpacity(0.8),
+            child: SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.all(AppConstants.spacing24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // Camera Instructions
+                    Container(
+                      padding: const EdgeInsets.all(AppConstants.spacing16),
+                      margin: const EdgeInsets.only(bottom: AppConstants.spacing24),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withOpacity(0.6),
+                        borderRadius: BorderRadius.circular(AppConstants.radiusLarge),
+                      ),
+                      child: Column(
+                        children: [
+                          Icon(
+                            Icons.camera_alt,
+                            color: AppColors.textOnPrimary,
+                            size: AppConstants.iconSizeMedium,
+                          ),
+                          const SizedBox(height: AppConstants.spacing8),
+                          Text(
+                            'Capture your outfit for AI analysis',
+                            style: AppTextStyles.bodyMedium.copyWith(
+                              color: AppColors.textOnPrimary,
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: AppConstants.spacing4),
+                          Text(
+                            'Make sure you\'re well-lit and in frame',
+                            style: AppTextStyles.bodySmall.copyWith(
+                              color: AppColors.textOnPrimary.withOpacity(0.8),
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    // Camera Controls
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                      children: [
+                        // Gallery Button
+                        _buildActionButton(
+                          icon: Icons.photo_library,
+                          label: 'Gallery',
+                          onTap: widget.onGallery,
+                        ),
+
+                        // Capture Button
+                        AnimatedBuilder(
+                          animation: _pulseAnimation,
+                          builder: (context, child) {
+                            return Transform.scale(
+                              scale: _isRecording ? _pulseAnimation.value : 1.0,
+                              child: GestureDetector(
+                                onTap: _handleCapture,
+                                onLongPress: _startRecording,
+                                child: Container(
+                                  width: 80,
+                                  height: 80,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: _isRecording
+                                        ? AppColors.error
+                                        : AppColors.textOnPrimary,
+                                    border: Border.all(
+                                      color: AppColors.textOnPrimary,
+                                      width: 4,
+                                    ),
+                                  ),
+                                  child: Icon(
+                                    _isRecording ? Icons.stop : Icons.camera_alt,
+                                    color: _isRecording
+                                        ? AppColors.textOnPrimary
+                                        : Colors.black,
+                                    size: AppConstants.iconSizeLarge,
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+
+                        // Switch Camera Button
+                        _buildActionButton(
+                          icon: Icons.flip_camera_ios,
+                          label: 'Flip',
+                          onTap: _switchCamera,
+                        ),
+                      ],
+                    ),
+
+                    const SizedBox(height: AppConstants.spacing16),
+
+                    // Recording Indicator
+                    if (_isRecording)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppConstants.spacing12,
+                          vertical: AppConstants.spacing6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.error,
+                          borderRadius: BorderRadius.circular(AppConstants.radiusRound),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 8,
+                              height: 8,
+                              decoration: const BoxDecoration(
+                                color: AppColors.textOnPrimary,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                            const SizedBox(width: AppConstants.spacing8),
+                            Text(
+                              'Recording...',
+                              style: AppTextStyles.labelSmall.copyWith(
+                                color: AppColors.textOnPrimary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                   ],
                 ),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: [
-                  // Switch camera
-                  GestureDetector(
-                    onTap: _cameras.length > 1 ? _switchCamera : null,
-                    child: Container(
-                      width: 50,
-                      height: 50,
-                      decoration: BoxDecoration(
-                        color: Colors.white.withOpacity(0.2),
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        Icons.flip_camera_ios,
-                        color: Colors.white,
-                        size: 24,
-                      ),
-                    ),
-                  ),
-
-                  // Capture button
-                  GestureDetector(
-                    onTap: widget.isVideoMode
-                        ? (_isRecording ? _stopVideoRecording : _startVideoRecording)
-                        : _capturePhoto,
-                    child: Container(
-                      width: 80,
-                      height: 80,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: Colors.white,
-                          width: 4,
-                        ),
-                      ),
-                      child: Container(
-                        margin: const EdgeInsets.all(4),
-                        decoration: BoxDecoration(
-                          color: widget.isVideoMode && _isRecording
-                              ? Colors.red
-                              : Colors.white,
-                          shape: widget.isVideoMode && _isRecording
-                              ? BoxShape.rectangle
-                              : BoxShape.circle,
-                          borderRadius: widget.isVideoMode && _isRecording
-                              ? BorderRadius.circular(8)
-                              : null,
-                        ),
-                      ),
-                    ),
-                  ),
-
-                  // Mode toggle
-                  GestureDetector(
-                    onTap: () => widget.onToggleVideoMode(!widget.isVideoMode),
-                    child: Container(
-                      width: 50,
-                      height: 50,
-                      decoration: BoxDecoration(
-                        color: Colors.white.withOpacity(0.2),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        widget.isVideoMode ? Icons.camera_alt : Icons.videocam,
-                        color: Colors.white,
-                        size: 24,
-                      ),
-                    ),
-                  ),
-                ],
               ),
             ),
           ),
 
-          // Instructions
+          // Camera Grid Overlay (Optional)
           if (!_isRecording)
-            Positioned(
-              bottom: 180,
-              left: 0,
-              right: 0,
-              child: Container(
-                margin: const EdgeInsets.symmetric(horizontal: 32),
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: Colors.black.withOpacity(0.7),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Column(
-                  children: [
-                    Text(
-                      widget.isVideoMode
-                          ? 'Record a 5-second video'
-                          : 'Take a clear photo',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      widget.isVideoMode
-                          ? 'Show different angles for better AI analysis'
-                          : 'Make sure you\'re well-lit and centered',
-                      style: const TextStyle(
-                        color: Colors.white70,
-                        fontSize: 14,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                  ],
-                ),
-              ),
+            CustomPaint(
+              size: Size.infinite,
+              painter: GridPainter(),
             ),
         ],
       ),
     );
   }
 
-  @override
-  void dispose() {
-    _controller?.dispose();
-    super.dispose();
+  Widget _buildControlButton({
+    required IconData icon,
+    VoidCallback? onTap,
+    bool isActive = false,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: 48,
+        height: 48,
+        decoration: BoxDecoration(
+          color: isActive
+              ? AppColors.primary
+              : Colors.black.withOpacity(0.6),
+          shape: BoxShape.circle,
+        ),
+        child: Icon(
+          icon,
+          color: AppColors.textOnPrimary,
+          size: AppConstants.iconSizeMedium,
+        ),
+      ),
+    );
   }
+
+  Widget _buildActionButton({
+    required IconData icon,
+    required String label,
+    VoidCallback? onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 56,
+            height: 56,
+            decoration: BoxDecoration(
+              color: Colors.black.withOpacity(0.6),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              icon,
+              color: AppColors.textOnPrimary,
+              size: AppConstants.iconSizeMedium,
+            ),
+          ),
+          const SizedBox(height: AppConstants.spacing8),
+          Text(
+            label,
+            style: AppTextStyles.labelSmall.copyWith(
+              color: AppColors.textOnPrimary,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// Grid Painter for Camera Guidelines
+class GridPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = Colors.white.withOpacity(0.3)
+      ..strokeWidth = 1;
+
+    // Vertical lines
+    final verticalSpacing = size.width / 3;
+    for (int i = 1; i < 3; i++) {
+      canvas.drawLine(
+        Offset(verticalSpacing * i, 0),
+        Offset(verticalSpacing * i, size.height),
+        paint,
+      );
+    }
+
+    // Horizontal lines
+    final horizontalSpacing = size.height / 3;
+    for (int i = 1; i < 3; i++) {
+      canvas.drawLine(
+        Offset(0, horizontalSpacing * i),
+        Offset(size.width, horizontalSpacing * i),
+        paint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(CustomPainter oldDelegate) => false;
 }
